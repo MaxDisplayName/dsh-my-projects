@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "我的项目",
+    "description": "在左侧栏管理项目：自动识别技术栈与版本、检测并关联 Obsidian 知识库、AI 助手拆任务并跟踪进度，还注册了给编程 Agent 的任务工具与 skill。",
+    "detail": "docs/DETAIL.md"
+  }
+}

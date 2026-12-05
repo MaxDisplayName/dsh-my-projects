@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "My projects",
+    "description": "A sidebar project manager: detects each project's stack, version and summary, links an Obsidian vault, plans work with a built-in AI assistant, tracks task progress, and registers tools plus a skill for coding agents.",
+    "detail": "docs/DETAIL.md"
+  }
+}

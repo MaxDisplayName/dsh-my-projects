@@ -1,0 +1,59 @@
+{
+  "name": "dsh-my-projects",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "个人项目助手：扫描项目目录，识别技术栈与版本，联动 Obsidian 笔记，内置 AI 规划助手与任务协议。",
+  "license": "MIT",
+  "author": "MaxDisplayName (https://github.com/MaxDisplayName)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MaxDisplayName/dsh-my-projects"
+  },
+  "homepage": "https://github.com/MaxDisplayName/dsh-my-projects",
+  "bugs": {
+    "url": "https://github.com/MaxDisplayName/dsh-my-projects/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "assets",
+    "vendor",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "!docs/screenshots",
+    "icon.svg",
+    "THIRD-PARTY-NOTICES.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "project-manager",
+    "obsidian",
+    "task-graph",
+    "ai-assistant"
+  ],
+  "icon": "./icon.svg"
+}
