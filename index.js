@@ -1012,9 +1012,24 @@ export function apply(ctx, config = {}) {
     response.end(bytes)
   }
 
+  function admissionRejection(request) {
+    const connection = ctx.get('connection')
+    if (connection === undefined || connection === null || typeof connection.requestRejection !== 'function') return undefined
+    try {
+      return connection.requestRejection({ headers: request.headers })
+    } catch {
+      return 403
+    }
+  }
+
   async function serveVendor(request, response) {
     if (!isTrustedRequest(request)) {
       sendError(response, 403, '仅允许本机访问')
+      return
+    }
+    const rejection = admissionRejection(request)
+    if (rejection !== undefined) {
+      sendError(response, rejection, rejection === 401 ? '登录已失效，请刷新页面' : '访问校验未通过')
       return
     }
     const url = new URL(request.url ?? '/', 'http://localhost')
@@ -1040,6 +1055,11 @@ export function apply(ctx, config = {}) {
   const handler = async (request, response) => {
     if (!isTrustedRequest(request)) {
       sendError(response, 403, '仅允许本机访问')
+      return
+    }
+    const rejection = admissionRejection(request)
+    if (rejection !== undefined) {
+      sendError(response, rejection, rejection === 401 ? '登录已失效，请刷新页面' : '访问校验未通过')
       return
     }
     const url = new URL(request.url ?? '/', 'http://localhost')

@@ -1,6 +1,6 @@
 {
   "name": "dsh-my-projects",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": false,
   "type": "module",
   "description": "个人项目助手：扫描项目目录，识别技术栈与版本，联动 Obsidian 笔记，内置 AI 规划助手与任务协议。",
