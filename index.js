@@ -1014,7 +1014,7 @@ export function apply(ctx, config = {}) {
 
   function admissionRejection(request) {
     const connection = ctx.get('connection')
-    if (connection === undefined || connection === null || typeof connection.requestRejection !== 'function') return undefined
+    if (connection === undefined || connection === null || typeof connection.requestRejection !== 'function') return 403
     try {
       return connection.requestRejection({ headers: request.headers })
     } catch {
