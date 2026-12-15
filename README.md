@@ -1,6 +1,6 @@
 # 我的项目 · dsh-my-projects
 
-![version](https://img.shields.io/badge/version-1.0.0-3b6df0)
+![version](https://img.shields.io/badge/version-1.1.0-3b6df0)
 ![license](https://img.shields.io/badge/license-MIT-2f9e6b)
 ![DSH](https://img.shields.io/badge/DSH-plugin-6b7280)
 
@@ -38,7 +38,7 @@
 
 面板与命令行对 `tasks.json` 的修改走短文件锁；外部 Agent 改完后，面板 5 秒内自动刷新。
 
-DSH 会话里还注册了 6 个工具与 1 个 skill：
+DSH 会话里还注册了 6 个工具与 3 个 skill：`my-projects` 负责执行任务，`my-projects-init` 负责初始化项目，`my-projects-plan` 负责任务规划。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -48,6 +48,17 @@ DSH 会话里还注册了 6 个工具与 1 个 skill：
 | `my_projects_update_task` | 更新状态并写进展备注 |
 | `my_projects_create` | 新建规范项目 |
 | `my_projects_plan` | 写入任务规划与协议文件 |
+
+### 外部 Agent 也来建项目、写规划
+
+工具栏「设置」里可以一键把 `my-projects-init`、`my-projects-plan` 安装到 Claude Code 与 Codex 的全局技能目录。外部 Agent 按技能调用插件自带的命令行：
+
+```bash
+node "$HOME/.dsh/my-projects/agent-kit/cli.mjs" init --name "新项目" --summary "一句话说明" --stack "Vue 3, TypeScript"
+node "$HOME/.dsh/my-projects/agent-kit/cli.mjs" plan --dir "项目目录" --file plan-draft.json
+```
+
+命令行复用面板同一套骨架、规划校验与文件锁，只允许操作插件管理的项目；已有规划默认拒绝覆盖，要重排必须加 `--replace`。写完回到面板刷新即可看到项目与任务看板。
 
 ### 新建项目
 

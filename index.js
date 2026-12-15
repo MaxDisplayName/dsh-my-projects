@@ -1,4 +1,5 @@
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { isIPv4 } from 'node:net'
@@ -13,6 +14,12 @@ import { appendChatLog, createChatRunner, readChatLog } from './lib/chat.js'
 import { installProtocol, mutatePlan, normalizePlan, readPlan, sortTasks, summarizePlan, validatePlan } from './lib/plan.js'
 import { createTools } from './lib/tools.js'
 import { registerSkill } from './lib/skill.js'
+import { AGENT_TARGETS, agentSkillStatus, ensureAgentKit, installAgentSkills } from './lib/agentKit.js'
+
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
+const PLUGIN_VERSION = JSON.parse(readFileSync(path.join(PLUGIN_DIR, 'package.json'), 'utf8')).version
+const ASSETS_DIR = path.join(PLUGIN_DIR, 'assets')
+const LIB_DIR = path.join(PLUGIN_DIR, 'lib')
 
 const ROUTE_PREFIX = '/my-projects/api'
 const VENDOR_PREFIX = '/my-projects/vendor'
@@ -279,6 +286,7 @@ export function apply(ctx, config = {}) {
   const configVault = typeof config.vaultDir === 'string' ? config.vaultDir.trim() : ''
   const storeFile = path.join(dataDirectory(), 'data.json')
   const chatsDir = path.join(dataDirectory(), 'chats')
+  const kitDir = path.join(dataDirectory(), 'agent-kit')
 
   let settings = { rootDir: configRoot, vaultDir: configVault, extraProjects: [], prices: {} }
   let rootExists = false
@@ -294,6 +302,10 @@ export function apply(ctx, config = {}) {
       /* 日志不可用时静默 */
     }
   }
+
+  ensureAgentKit({ kitDir, assetsDir: ASSETS_DIR, libDir: LIB_DIR, version: PLUGIN_VERSION, dataFile: storeFile }).catch((error) => {
+    warn(`外部 Agent 命令行写入失败：${error instanceof Error ? error.message : String(error)}`)
+  })
 
   function effectiveSettings() {
     const saved = store.settings ?? {}
@@ -1155,6 +1167,26 @@ export function apply(ctx, config = {}) {
       if (action === 'models') {
         if (request.method !== 'GET') return sendError(response, 405, '只支持 GET')
         return sendJson(response, 200, { ok: true, ...(await modelCatalog(url.searchParams.get('refresh') === '1')) })
+      }
+      if (action === 'agent-skills') {
+        if (request.method !== 'GET') return sendError(response, 405, '只支持 GET')
+        return sendJson(response, 200, {
+          ok: true,
+          version: PLUGIN_VERSION,
+          kitDir,
+          dataFile: storeFile,
+          agents: await agentSkillStatus({ currentVersion: PLUGIN_VERSION }),
+        })
+      }
+      if (action === 'agent-skills/install') {
+        if (request.method !== 'POST') return sendError(response, 405, '只支持 POST')
+        const body = await readJsonBody(request)
+        const requested = body.agent === 'all' ? AGENT_TARGETS.map((target) => target.id) : [typeof body.agent === 'string' ? body.agent : '']
+        const valid = AGENT_TARGETS.map((target) => target.id)
+        if (requested.some((id) => !valid.includes(id))) return sendError(response, 400, '没有这个 Agent')
+        await ensureAgentKit({ kitDir, assetsDir: ASSETS_DIR, libDir: LIB_DIR, version: PLUGIN_VERSION, dataFile: storeFile })
+        const agents = await installAgentSkills({ targetIds: requested, version: PLUGIN_VERSION, assetsDir: ASSETS_DIR })
+        return sendJson(response, 200, { ok: true, version: PLUGIN_VERSION, kitDir, dataFile: storeFile, agents })
       }
       if (action === 'settings/price') {
         if (request.method !== 'POST') return sendError(response, 405, '只支持 POST')

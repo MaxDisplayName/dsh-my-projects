@@ -58,3 +58,17 @@ node scripts/plan.mjs start T2       # 标记开始
 node scripts/plan.mjs done T2 --note "改了什么、验证结果"
 node scripts/plan.mjs progress       # 看总进度
 ```
+
+### 初始化和任务规划也能交给外部 Agent
+
+工具栏「设置」里可以把 `my-projects-init`、`my-projects-plan` 两个技能安装到 `~/.claude/skills/` 与 `~/.codex/skills/`；DSH 里自动注册，无需安装。安装会同时写入 `~/.dsh/my-projects/agent-kit/` 的命令行，由它执行建项目和写规划：
+
+```bash
+node "$HOME/.dsh/my-projects/agent-kit/cli.mjs" init --name "项目名" --summary "简介" --stack "Vue 3"
+node "$HOME/.dsh/my-projects/agent-kit/cli.mjs" plan --dir "项目目录" --file plan-draft.json
+```
+
+- `init` 只建全新目录，已存在就拒绝；默认写知识库笔记。
+- `plan` 只接受插件管理的项目，严格校验 id、标题、验收标准、依赖与优先级；已有规划默认拒绝，`--replace` 才替换（保留 `progress.md`）。
+- 插件升级后「设置」会提示技能版本可更新，点「更新」即可，不覆盖不是本插件安装的同名目录。
+- DSH 内能用 `my_projects_*` 工具时优先用工具；外部 Agent 使用技能里的命令行。

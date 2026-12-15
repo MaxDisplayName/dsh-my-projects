@@ -134,12 +134,13 @@ window.__ModuleLoader__.load({
       return h('span', { className: `mpp-chip${tone === undefined ? '' : ` mpp-chip-${tone}`}` }, children)
     }
 
-    function Empty({ title, hint }) {
+    function Empty({ title, hint, action }) {
       return h(
         'div',
         { className: 'mpp-empty' },
         h('div', { className: 'mpp-empty-title' }, title),
         hint === undefined ? null : h('div', { className: 'mpp-empty-hint' }, hint),
+        action === undefined || action === null ? null : h('div', { className: 'mpp-empty-action' }, action),
       )
     }
 
@@ -695,6 +696,37 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [browser, setBrowser] = useState(null)
       const [error, setError] = useState(null)
+      const [agentState, setAgentState] = useState(null)
+      const [agentError, setAgentError] = useState(null)
+      const [agentBusy, setAgentBusy] = useState(null)
+
+      useEffect(() => {
+        let cancelled = false
+        request('agent-skills')
+          .then((payload) => {
+            if (!cancelled) setAgentState(payload)
+          })
+          .catch(() => {
+            /* 设置弹窗里显示“读取失败”，不阻塞目录设置 */
+            if (!cancelled) setAgentState({ agents: [], version: '' })
+          })
+        return () => {
+          cancelled = true
+        }
+      }, [])
+
+      const installAgents = async (agent) => {
+        setAgentBusy(agent)
+        setAgentError(null)
+        try {
+          const payload = await post('agent-skills/install', { agent })
+          setAgentState(payload)
+        } catch (problem) {
+          setAgentError(problem instanceof Error ? problem.message : '安装技能失败，请稍后重试')
+        } finally {
+          setAgentBusy(null)
+        }
+      }
 
       useEffect(() => {
         let cancelled = false
@@ -748,13 +780,13 @@ window.__ModuleLoader__.load({
 
       const dialog = h(
         'div',
-        { className: 'mpp-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': firstRun ? '选择项目目录' : '项目目录设置' },
+        { className: 'mpp-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': firstRun ? '选择项目目录' : '设置' },
         h(
           'div',
           { className: 'mpp-dialog mpp-dialog-settings' },
-          h('div', { className: 'mpp-dialog-title' }, firstRun ? '先选项目放在哪' : '项目目录设置'),
+          h('div', { className: 'mpp-dialog-title' }, firstRun ? '欢迎使用我的项目' : '设置'),
           firstRun
-            ? h('p', { className: 'mpp-dialog-hint' }, '选一个存放所有项目的根目录。下面列出它下面的每个文件夹作为项目；不在根目录里的项目可以单独添加。')
+            ? h('p', { className: 'mpp-dialog-hint' }, '选一个存放所有项目的根目录。之后可以在工具栏的「设置」里改 Obsidian 知识库、添加外部文件夹，并给 Claude Code / Codex 安装技能。')
             : null,
           h(
             Field,
@@ -860,6 +892,64 @@ window.__ModuleLoader__.load({
               ),
             ),
           ),
+          firstRun
+            ? null
+            : h(
+                'div',
+                { className: 'mpp-settings-block' },
+                h(
+                  'div',
+                  { className: 'mpp-settings-block-head' },
+                  h('div', { className: 'mpp-field-label' }, '外部 Agent 技能'),
+                  h(
+                    'button',
+                    { type: 'button', className: 'mpp-btn', disabled: agentBusy !== null || agentState === null, onClick: () => installAgents('all') },
+                    agentBusy === 'all' ? '安装中…' : '全部安装 / 更新',
+                  ),
+                ),
+                h('p', { className: 'mpp-field-hint' }, '让 Claude Code 和 Codex 也能初始化项目和写任务规划。DSH 里已自动提供这两个技能。'),
+                agentState === null
+                  ? h('p', { className: 'mpp-field-hint' }, '正在读取安装状态…')
+                  : h(
+                      'div',
+                      { className: 'mpp-agent-rows' },
+                      agentState.agents.map((agent) =>
+                        h(
+                          'div',
+                          { className: 'mpp-agent-row', key: agent.id },
+                          h(
+                            'div',
+                            { className: 'mpp-agent-info' },
+                            h('div', { className: 'mpp-agent-name' }, agent.name),
+                            h(
+                              'div',
+                              { className: 'mpp-field-hint', title: agent.skillsDir },
+                              agent.conflicts.length > 0
+                                ? `有同名技能目录未覆盖：${agent.conflicts.join('、')}`
+                                : agent.installed
+                                  ? agent.outdated
+                                    ? `已安装 ${agent.version}，可更新到 ${agentState.version}`
+                                    : `已安装 ${agent.version || agentState.version}`
+                                  : agent.partial
+                                    ? '只装了一部分，点安装补齐'
+                                    : '未安装',
+                            ),
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'mpp-btn',
+                              disabled: agentBusy !== null || agent.conflicts.length > 0,
+                              onClick: () => installAgents(agent.id),
+                            },
+                            agentBusy === agent.id ? '安装中…' : agent.conflicts.length > 0 ? '需手动处理' : agent.installed ? (agent.outdated ? '更新' : '重装') : '安装',
+                          ),
+                        ),
+                      ),
+                    ),
+                agentError === null ? null : h('div', { className: 'mpp-error' }, agentError),
+              ),
           error === null ? null : h('div', { className: 'mpp-error' }, `${error}。`),
           h(
             'div',
@@ -2149,6 +2239,8 @@ window.__ModuleLoader__.load({
       const currentName = current === null ? '' : current.name
       const setup = data === null ? null : data.setup
       const showSettings = settingsOpen || (setup !== null && setup.needed && !setupDismissed)
+      const needsSetup = setup !== null && setup.needed
+      const noProjects = data !== null && data.projects.length === 0 && query.trim() === '' && filter === 'all'
 
       const silentRefresh = useCallback(async () => {
         try {
@@ -2418,11 +2510,19 @@ window.__ModuleLoader__.load({
               { type: 'button', className: 'mpp-btn', onClick: () => fileRef.current?.click(), title: '从需求或规划文档建项' },
               '从文档建项',
             ),
-            h('button', { type: 'button', className: 'mpp-btn', onClick: () => setSettingsOpen(true), title: '项目目录设置' }, '目录设置'),
+            h('button', { type: 'button', className: 'mpp-btn', onClick: () => setSettingsOpen(true), title: '设置' }, '设置'),
             h('button', { type: 'button', className: 'mpp-btn', onClick: () => load(true), disabled: loading }, loading ? '识别中…' : '重新识别'),
             h('button', { type: 'button', className: 'mpp-btn mpp-btn-primary', onClick: () => setCreating(true) }, '新建项目'),
           ),
         ),
+        setup !== null && setup.needed && setupDismissed && !settingsOpen && data !== null && data.projects.length > 0
+          ? h(
+              'div',
+              { className: 'mpp-banner mpp-banner-setup' },
+              h('span', null, '项目根目录还不可用，当前只显示单独添加的项目。'),
+              h('button', { type: 'button', className: 'mpp-btn', onClick: () => setSettingsOpen(true) }, '设置根目录'),
+            )
+          : null,
         error === null ? null : h('div', { className: 'mpp-banner mpp-banner-error' }, `${error}。`),
         notice === null ? null : h('div', { className: 'mpp-toast' }, notice),
         h(
@@ -2477,7 +2577,19 @@ window.__ModuleLoader__.load({
             loading && data === null
               ? h(Empty, { title: '正在识别项目', hint: '首次读取需要扫描文件，请稍候' })
               : visible.length === 0
-                ? h(Empty, { title: '没有匹配的项目', hint: '换个关键词，或点“重新识别”' })
+                ? needsSetup
+                  ? h(Empty, {
+                      title: '先设置项目根目录',
+                      hint: '选择一个存放项目的文件夹，插件会识别里面的项目；不在里面的项目可以单独添加。',
+                      action: h('button', { type: 'button', className: 'mpp-btn mpp-btn-primary', onClick: () => setSettingsOpen(true) }, '选择项目根目录'),
+                    })
+                  : noProjects
+                    ? h(Empty, {
+                        title: '还没有项目',
+                        hint: '点右上角「新建项目」，或在「设置」里换一个根目录。',
+                        action: h('button', { type: 'button', className: 'mpp-btn mpp-btn-primary', onClick: () => setCreating(true) }, '新建项目'),
+                      })
+                    : h(Empty, { title: '没有匹配的项目', hint: '换个关键词，或点“重新识别”' })
                 : h(
                     'div',
                     { className: 'mpp-rows' },
@@ -2915,10 +3027,12 @@ window.__ModuleLoader__.load({
 .mpp-error { color:var(--dsw-alias-state-error-primary); font-size:12px; margin-bottom:8px; }
 .mpp-banner { margin:0 22px; margin-top:12px; padding:8px 12px; border-radius:8px; font-size:12px; }
 .mpp-banner-error { color:var(--dsw-alias-state-error-primary); border:1px solid var(--dsw-alias-state-error-primary); }
+.mpp-banner-setup { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--dsw-alias-border-l2); color:var(--dsw-alias-label-secondary); }
 .mpp-toast { position:absolute; top:14px; left:50%; transform:translateX(-50%); background:var(--dsw-alias-bg-overlay); border:1px solid var(--dsw-alias-border-l2); color:var(--dsw-alias-label-primary); border-radius:999px; padding:5px 14px; font-size:12px; box-shadow:0 6px 18px rgba(0,0,0,.16); z-index:20; }
 .mpp-empty { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:32px; text-align:center; }
 .mpp-empty-title { font-size:13px; }
 .mpp-empty-hint { font-size:12px; color:var(--dsw-alias-label-secondary); }
+.mpp-empty-action { margin-top:6px; }
 .mpp-overlay { position:fixed; inset:0; background:rgba(15,18,26,.5); display:flex; align-items:center; justify-content:center; z-index:4000; padding:24px; }
 .mpp-dialog { width:min(520px,100%); max-height:86vh; overflow-y:auto; background:var(--dsw-alias-bg-overlay); border:1px solid var(--dsw-alias-border-l2); border-radius:14px; padding:18px 20px; box-shadow:0 20px 48px rgba(0,0,0,.24); }
 .mpp-dialog-small { width:min(380px,100%); }
@@ -3111,6 +3225,12 @@ window.__ModuleLoader__.load({
 .mpp-path-row { display:flex; gap:6px; align-items:center; }
 .mpp-path-row .mpp-input { flex:1; min-width:0; }
 .mpp-settings-block { margin:6px 0 12px; display:flex; flex-direction:column; gap:6px; }
+.mpp-settings-block-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.mpp-agent-rows { display:flex; flex-direction:column; gap:6px; }
+.mpp-agent-row { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; padding:6px 10px; }
+.mpp-agent-info { min-width:0; display:flex; flex-direction:column; gap:2px; }
+.mpp-agent-name { font-size:12px; font-weight:600; }
+.mpp-agent-row .mpp-field-hint { overflow-wrap:anywhere; }
 .mpp-settings-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
 .mpp-settings-row { display:flex; align-items:center; gap:8px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; padding:4px 8px; font-size:12px; }
 .mpp-settings-path { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:ui-monospace,Consolas,monospace; }
