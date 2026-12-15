@@ -1026,7 +1026,10 @@ export function apply(ctx, config = {}) {
 
   function admissionRejection(request) {
     const connection = ctx.get('connection')
-    if (connection === undefined || connection === null || typeof connection.requestRejection !== 'function') return 403
+    if (connection === undefined || connection === null) return 403
+    // Older DSH enforces admission through connection.requestRejection; newer DSH
+    // authorizes the route from auth: 'required' before this handler is called.
+    if (typeof connection.requestRejection !== 'function') return undefined
     try {
       return connection.requestRejection({ headers: request.headers })
     } catch {
@@ -1268,12 +1271,13 @@ export function apply(ctx, config = {}) {
     }
   }
 
-  ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler }), 'my-projects: /my-projects/api')
+  ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, auth: 'required', handler }), 'my-projects: /my-projects/api')
   ctx.effect(
     () =>
       ctx.webServer.register({
         kind: 'prefix',
         path: VENDOR_PREFIX,
+        auth: 'required',
         handler: (request, response) => serveVendor(request, response),
       }),
     'my-projects: /my-projects/vendor',

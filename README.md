@@ -1,6 +1,6 @@
 # 我的项目 · dsh-my-projects
 
-![version](https://img.shields.io/badge/version-1.1.0-3b6df0)
+![version](https://img.shields.io/badge/version-1.1.1-3b6df0)
 ![license](https://img.shields.io/badge/license-MIT-2f9e6b)
 ![DSH](https://img.shields.io/badge/DSH-plugin-6b7280)
 
